@@ -146,6 +146,7 @@ class App:
         if self.root._layout_requested:
             self.root.layout(self.screen.get_rect())
             self.root._layout_requested = False
+            _dirty.mark()
 
         # Idle skip: when no springs are active AND no State changed, the frame is visually
         # identical to the previous one — skip fill + draw + flip entirely (DOUBLEBUF safe).

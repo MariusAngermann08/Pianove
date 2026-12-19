@@ -1,5 +1,6 @@
 import pygame
 from typing import List, Optional, Tuple, Union
+from pylay.core import _dirty
 from pylay.core.physics import Spring
 
 class UIElement:
@@ -54,12 +55,14 @@ class UIElement:
             child.parent.remove_child(child)
         child.parent = self
         self.children.append(child)
+        _dirty.mark()                 # something new to see, also when nothing animates
         self.layout()
 
     def remove_child(self, child: 'UIElement'):
         if child in self.children:
             self.children.remove(child)
             child.parent = None
+            _dirty.mark()
             self.layout()
 
     def get_root(self) -> 'UIElement':
@@ -158,6 +161,12 @@ class UIElement:
             if not child.visible and child._subtree_animations == 0:
                 continue
             child.update(dt)
+
+        # Counted afresh from what is there now: a page that was swapped out (or an animation
+        # that was cancelled) while still moving would otherwise be counted for ever, and
+        # the app would never rest.
+        self._subtree_animations = len(self._active_animations) + sum(
+            c._subtree_animations for c in self.children)
 
     def animate_to(self, property_name: str, target: float,
                    response: float = 0.35, damping_fraction: float = 0.7):

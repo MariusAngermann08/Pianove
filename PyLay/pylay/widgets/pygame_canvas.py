@@ -1,6 +1,7 @@
 import pygame
 from pylay.core.element import UIElement
 from pylay.core.theme import iOSTheme
+from pylay.core import _dirty
 from typing import Callable, Optional, Union, Any
 
 # Callback signatures for embedding arbitrary pygame content
@@ -16,6 +17,7 @@ class PygameCanvas(UIElement):
                  on_update: Optional[UpdateCallback] = None,
                  target: Optional[Any] = None,
                  draw_border: bool = True,
+                 static: bool = False,
                  anchor: str = "top_left",
                  x: Union[int, float] = 0,
                  y: Union[int, float] = 0,
@@ -29,6 +31,7 @@ class PygameCanvas(UIElement):
         self.update_callback = on_update
         self.target = target
         self.draw_border = draw_border
+        self.static = static     # changes only with a State or an event (see is_still)
         self.clips_to_bounds = True
 
     def _on_theme_changed(self):
@@ -41,7 +44,17 @@ class PygameCanvas(UIElement):
             self.target.update(dt, self.rect)
         else:
             self.update_content(dt)
+        if self.visible and not self.is_still():
+            _dirty.mark()
         super().update(dt)
+
+    def is_still(self) -> bool:
+        """Whether the next frame looks like the last one. PyLay can't see into a canvas, so
+        one that doesn't say counts as moving and is drawn in every frame. A target (or a
+        subclass) with an is_still() of its own lets the app rest while nothing moves."""
+        if self.target is not None and hasattr(self.target, "is_still"):
+            return bool(self.target.is_still())
+        return self.static
 
     def update_content(self, dt: float):
         pass

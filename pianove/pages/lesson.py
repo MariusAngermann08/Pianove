@@ -750,6 +750,8 @@ class _StaffView(PygameCanvas):
         if phase == "listen":
             self._setup_listen(step_pos, bar_start)
 
+        self._drawn      = 0          # counts the times the score was drawn
+        self._seen       = None       # what is_still saw last
         self._dirty      = True
         self._dirty_bars: set[int] = set()   # bars whose notes changed colour
         self._ink: tuple[int, int] | None = None
@@ -1183,11 +1185,20 @@ class _StaffView(PygameCanvas):
                     else:
                         self.advance()
 
+    def is_still(self) -> bool:
+        """Whether the score looks as it did in the last update (so the app may rest)."""
+        now = (self._drawn, self._dirty, int(self._scroll.value), int(self._ph.value), tuple(self.rect),
+               int(self.bottom_inset()) if self.bottom_inset else 0)
+        still, self._seen = now == self._seen, now
+        return still
+
     def update_content(self, dt: float):
         if self._offscreen is None:
             self._build_offscreen()
+            self._drawn += 1
         elif self._dirty:
             self._redraw_offscreen()
+            self._drawn += 1
         if self._phase != "listen":
             self._accompany(dt)
 
@@ -1410,6 +1421,7 @@ class _LessonPiano:
         self._white_rects: list = []      # (rect, note) of the keys drawn, for the mouse
         self._black_rects: list = []
         self._mouse_note: int | None = None
+        self._seen = None                     # what is_still saw last
 
     def update(self, dt: float, rect: pygame.Rect):
         self._panel.update(dt, rect)
@@ -1441,6 +1453,18 @@ class _LessonPiano:
             self._hands.update(dt, step, frozenset(sv.sounding), lead, step_time)
             return
         self._hands.update(dt, sv.current_idx, frozenset(self._panel.active_notes), lead, step_time)
+
+    def is_still(self) -> bool:
+        """Whether the keys, the hands and the status look as they did in the last update."""
+        sv, panel = self._sv, self._panel
+        shown = self._reveal() if self._reveal else None
+        now = (sv._phase, sv.current_idx, sv.upcoming_midis(), frozenset(panel.active_notes),
+               frozenset(sv.sounding or sv.auto_keys), shown, tuple(panel._white_notes),
+               panel.connected, panel.status_text(),
+               round(panel.input_level, 2) if panel.input_mode == "mic" else 0)
+        still, self._seen = now == self._seen, now
+        hands_shown = shown is None or shown - _KB_H > 1
+        return still and (not hands_shown or self._hands.is_still())
 
     def handle_event(self, event: pygame.event.Event, rect: pygame.Rect) -> bool:
         """The keys on screen can be played with the mouse (or a finger)."""
@@ -1642,7 +1666,7 @@ def _add_transport(controls: FloatLayout, sv_ref: list, right_w: int):
             return True
         return False
 
-    controls.add_child(PygameCanvas(on_draw=_draw_play, on_event=_press_play, draw_border=False,
+    controls.add_child(PygameCanvas(on_draw=_draw_play, on_event=_press_play, draw_border=False, static=True,
                                     anchor="left", x=x_play, y=0, width=36, height=32))
     pos_state = State(0.0)
     time_state = State(_clock(0, 0))

@@ -1,6 +1,7 @@
 import pygame
 from pylay.core.element import UIElement
 from pylay.core.physics import Spring
+from pylay.core import _dirty
 from typing import Optional, Union
 
 
@@ -46,7 +47,10 @@ class SlideReveal(UIElement):
         return round(self._spring.value)
 
     def update(self, dt: float) -> None:
+        before = self._spring.value
         self._spring.update(dt)
+        if self._spring.value != before:
+            _dirty.mark()
         # super() advances _active_animations (unused here) and recurses children
         super().update(dt)
 

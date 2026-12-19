@@ -790,7 +790,7 @@ class HandRenderer:
         ox, oy = int(round(pose.origin[0])), int(round(pose.origin[1]))
         rel = {f: (tuple((x - ox, y - oy) for x, y in pts), *rest)
                for f, (pts, *rest) in pose.fingers.items()}
-        key = self._key(pose)
+        key = self._key_of(pose)
         hit = self._last.get(pose.side)
         if hit and (hit[0] == key or not may_draw):
             out = hit[1]
@@ -806,6 +806,14 @@ class HandRenderer:
         if out is None:
             return None
         return out[0], (out[1][0] + ox, out[1][1] + oy)
+
+    def _key_of(self, pose: HandPose):
+        """_key, worked out once per pose (it is asked for several times a frame)."""
+        key = pose.__dict__.get("_shape")
+        if key is None:
+            key = self._key(pose)
+            object.__setattr__(pose, "_shape", key)
+        return key
 
     @staticmethod
     def _key(pose: HandPose):
@@ -827,7 +835,7 @@ class HandRenderer:
     def is_current(self, pose: HandPose) -> bool:
         """Would render() reuse the last image as it is?"""
         hit = self._last.get(pose.side)
-        return bool(hit) and hit[0] == self._key(pose)
+        return bool(hit) and hit[0] == self._key_of(pose)
 
     def _palm(self, pose: HandPose, world):
         """The back of the hand's distance field on the coarse grid. It depends only on how
@@ -1191,6 +1199,11 @@ class _AnimatedHand:
         speed = math.hypot(self.hx.value - before[0], self.hy.value - before[1]) / max(dt, 1e-3)
         self.lift += (min(1.0, speed / 9.0) - self.lift) * min(1.0, dt * 10)
 
+    def state(self) -> tuple:
+        """Where everything is now, finer than can be seen."""
+        return (self.placed, round(self.lift, 2), *(round(sp.value, 3) for sp in (
+            *self._springs(), self.alpha, *self.press.values(), *self.glow.values())))
+
     def pose(self, kb: KeyboardGeometry, skin: tuple) -> HandPose:
         place = self.place()
         px_mm = K * kb.white_w
@@ -1256,6 +1269,9 @@ class HandsOverlay:
         self._last_draw = None
         self._skipped = False
         self._presolved = None
+        self._state = None
+        self._resting = False     # no joint moved in the last update
+        self._settled = False     # the hands drawn last have the shape they should have
         used = {s for st in plan for s, fm in st.items() if fm}
         if used:
             A.prepare()                                     # the thumb's table, in the background
@@ -1302,6 +1318,8 @@ class HandsOverlay:
                         hand.glow[f].target = 0.0
                         hand.glow[f].snap_to(0.0)
             hand.update(dt)
+        state = [h.state() for h in self.hands.values()]
+        self._resting, self._state = state == self._state, state
         self._presolve(step)
 
     def _presolve(self, step: int):
@@ -1331,8 +1349,13 @@ class HandsOverlay:
                 out.update(fm)
         return out
 
+    def is_still(self) -> bool:
+        """Nothing moved in the last update, and what is on the screen is up to date."""
+        return self._resting and self._settled
+
     def draw(self, surface: pygame.Surface, kb: KeyboardGeometry, alpha: float = 1.0):
         if alpha <= 0.01:
+            self._settled = True
             return
         self._black_depth = kb.black_depth
         for h in self.hands.values():
@@ -1368,6 +1391,7 @@ class HandsOverlay:
         rendered = [self._renderer.render(pose, may_draw=(pose.side == allowed or
                                                            pose.side not in self._renderer._last))
                     for pose in poses]
+        self._settled = all(self._renderer.is_current(p) for p in poses)
         for out in rendered:
             if out:
                 surface.blit(*out)

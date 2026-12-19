@@ -381,10 +381,10 @@ class Scene:
             return True
         if self.phase == "done" or abs(self._staff_k.value - self._staff_k.target) > 1e-3:
             return True
-        for h in self._hands.hands.values():
-            if any(abs(sp.value - sp.target) > 1e-3 for sp in (h.hx, h.hy, h.th, h.alpha)):
-                return True
-        return False
+        return not self._hands.is_still()
+
+    def is_still(self) -> bool:
+        return True                  # update() itself says when something moves (_moving)
 
     def _glowing(self, step: int) -> dict | None:
         """Of a hand's fingers resting on their keys, only the one that plays now glows
@@ -937,7 +937,7 @@ def build_scene_step(step: dict, lesson_title: str, step_idx: int, total_steps: 
                       width=170, height=btn_h, font_size=15,
                       background_color=ColorPalette.BLUE, text_color=pygame.Color(255, 255, 255),
                       border_radius=12)
-    dots = PygameCanvas(on_draw=lambda s, r: _draw_dots(s, r, scene), draw_border=False,
+    dots = PygameCanvas(on_draw=lambda s, r: _draw_dots(s, r, scene), draw_border=False, static=True,
                         anchor="center", x=0, y=0, width=200, height=bar_h)
     bar.add_child(back_btn)
     bar.add_child(again_btn)

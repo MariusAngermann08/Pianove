@@ -19,7 +19,7 @@ class TonePicker(PygameCanvas):
         n = len(SKIN_TONES)
         kwargs.setdefault("width", n * _D + (n - 1) * _GAP + 14)   # room for the ring
         kwargs.setdefault("height", _D + 10)
-        super().__init__(draw_border=False, **kwargs)
+        super().__init__(draw_border=False, static=True, **kwargs)
         self._state = state
 
     def _centres(self, rect: pygame.Rect):

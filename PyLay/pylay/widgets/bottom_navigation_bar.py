@@ -3,6 +3,7 @@ from pylay.layouts.float_layout import FloatLayout
 from pylay.core.theme import iOSTheme
 from pylay.core.state import State
 from pylay.core.physics import Spring
+from pylay.core import _dirty
 from pylay.core.scale import scaled_font_size, scaled_px
 from pylay.core import font_loader
 from typing import List, Dict, Union, Any, Optional, Callable
@@ -75,6 +76,8 @@ class BottomNavigationBar(FloatLayout):
         # Tick each tab spring directly — no property-name indirection needed
         for i, sp in enumerate(self._tab_springs):
             sp.update(dt)
+            if self.tab_scales[i] != sp.value:
+                _dirty.mark()
             self.tab_scales[i] = sp.value
         super().update(dt)
             
