@@ -113,10 +113,20 @@ def page_shell(
                 font_size=U["subtitle_size"],
                 color=iOSTheme.secondary_label,
                 wrap_width=U["subtitle_wrap"],
+                align="center",
             )
         )
+    # The content gets what the texts and the buttons leave: the buttons always fit.
+    import pianove.context as ctx
+    card_h = int(ctx.ui.height * U["card_height"])
+    used = 2 * U["card_padding"] + int(card_h * U["nav_height_frac"])
+    for label in card.children:
+        label.layout(pygame.Rect(0, 0, ctx.ui.width, card_h))
+        used += label.rect.height
+    used += U["card_spacing"] * (len(card.children) + 1)
+    content_h = min(int(card_h * U["content_height"]), card_h - used)
     content = VStack(
-        spacing=U["content_spacing"], width=0.95, height=U["content_height"]
+        spacing=U["content_spacing"], width=0.95, height=max(80, content_h)
     )
     card.add_child(content)
 

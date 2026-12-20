@@ -6,6 +6,9 @@ from pylay.core import font_loader
 from pylay.core.render_utils import make_aa_rect, make_shadow, SHADOW_BLUR
 from typing import Callable, Optional, Union, Tuple
 
+_TAP_SHOWN = 0.10     # s a press shows at least: a quick tap is over before the next frame
+
+
 class Button(UIElement):
     def __init__(self,
                  text: str = "",
@@ -36,6 +39,7 @@ class Button(UIElement):
 
         self.is_pressed = False
         self.is_hovered = False
+        self._tap_left = 0.0
 
         # Spring-animated properties
         self.scale           = 1.0
@@ -79,11 +83,14 @@ class Button(UIElement):
         return self._font
 
     def update(self, dt: float):
-        target_scale = 0.96 if self.is_pressed and self.enabled else 1.0
-        target_hover = 1.0 if self.is_hovered and self.enabled else 0.0
+        self._tap_left = max(0.0, self._tap_left - dt)
+        pressed = (self.is_pressed or self._tap_left > 0) and self.enabled
+        target_scale = 0.96 if pressed else 1.0
+        target_hover = 1.0 if (self.is_hovered or pressed) and self.enabled else 0.0
         target_disabled = 0.0 if self.enabled else 1.0
         self.animate_to("scale",           target_scale, response=0.12, damping_fraction=0.55)
-        self.animate_to("hover_highlight", target_hover, response=0.25, damping_fraction=1.0)
+        self.animate_to("hover_highlight", target_hover, response=0.10 if pressed else 0.25,
+                        damping_fraction=1.0)
         self.animate_to("disabled_blend", target_disabled, response=0.22, damping_fraction=1.0)
         super().update(dt)
 
@@ -100,6 +107,7 @@ class Button(UIElement):
             return False
         if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1 and hovered:
             self.is_pressed = True
+            self._tap_left = _TAP_SHOWN
             return True
         if event.type == pygame.MOUSEBUTTONUP and event.button == 1 and self.is_pressed:
             self.is_pressed = False

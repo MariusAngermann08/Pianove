@@ -13,6 +13,7 @@ class Label(UIElement):
                  color: Optional[pygame.Color] = None,
                  bold: bool = False,
                  wrap_width: Optional[int] = None,
+                 align: str = "left",
                  anchor: str = "top_left",
                  **kwargs):
         super().__init__(anchor=anchor, **kwargs)
@@ -22,6 +23,7 @@ class Label(UIElement):
         self.color = color
         self.bold = bold
         self.wrap_width = wrap_width
+        self.align = align                 # of the lines of a wrapped text: "left" or "center"
         self._font: Optional[pygame.font.Font] = None
         self._font_px: int = 0
         self._wrapped_lines: List[str] = []
@@ -146,5 +148,8 @@ class Label(UIElement):
             if text_surf is None:
                 text_surf = font.render(line, True, color)
                 self._text_surf_cache[cache_key] = text_surf
-            dest_pos = (self.rect.left, self.rect.top + idx * line_height)
+            left = self.rect.left
+            if self.align == "center":
+                left += (self.rect.width - text_surf.get_width()) // 2
+            dest_pos = (left, self.rect.top + idx * line_height)
             surface.blit(text_surf, dest_pos)

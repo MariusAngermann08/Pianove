@@ -35,8 +35,8 @@ class ListItem(FloatLayout):
 
         if leading is not None:
             leading.anchor = "left"
-            leading.x = PAD
-            leading.y = 0
+            leading.x_spec = PAD
+            leading.y_spec = 0
             self.add_child(leading)
 
         self.add_child(Label(
@@ -60,8 +60,8 @@ class ListItem(FloatLayout):
 
         if trailing is not None:
             trailing.anchor = "right"
-            trailing.x = -PAD
-            trailing.y = 0
+            trailing.x_spec = -PAD
+            trailing.y_spec = 0
             self.add_child(trailing)
 
         if on_click is not None:

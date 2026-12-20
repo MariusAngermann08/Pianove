@@ -920,7 +920,9 @@ class _StaffView(PygameCanvas):
             import numpy as np
             off = self._offscreen
             narrow = pygame.transform.smoothscale(off, (max(1, off.get_width() // 16), off.get_height()))
-            rows = np.nonzero(pygame.surfarray.array3d(narrow).min(axis=2).min(axis=0) < 245)[0]
+            paper = np.array(tuple(pygame.Color(*_pl_colors.PAPER))[:3], dtype=int)      # dark in dark mode
+            off_paper = np.abs(pygame.surfarray.array3d(narrow).astype(int) - paper).max(axis=2).max(axis=0)
+            rows = np.nonzero(off_paper > 10)[0]
             self._ink = (int(rows[0]), int(rows[-1])) if len(rows) else (0, off.get_height())
         return self._ink
 
